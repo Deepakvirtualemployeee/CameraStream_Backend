@@ -43,12 +43,6 @@ const getConfiguration = () => ({
     passwordEncoding: String(process.env.VSS_PASSWORD_ENCODING || "md5").trim().toLowerCase(),
     timeoutMs: Number.parseInt(process.env.VSS_TIMEOUT_MS, 10) || 30000,
     tokenTtlMs: Number.parseInt(process.env.VSS_TOKEN_TTL_MS, 10) || 30 * 60 * 1000,
-    tokenTenantId: String(
-      process.env.VSS_TOKEN_TENANT_ID ||
-        process.env.VSS_TENANT_ID ||
-        process.env.TENANT_ID ||
-        ""
-    ).trim(),
     podName: String(process.env.POD_NAME || "").trim(),
     endpoints: {
       login: "/vss/user/apiLogin.action",

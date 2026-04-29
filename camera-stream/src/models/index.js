@@ -1,4 +1,5 @@
 const { getTenantModel } = require("./tenant.model");
+const { getVssTokenModel } = require("./vssToken.model");
 const { getUserModel } = require("./user.model");
 const { getDriverModel } = require("./driver.model");
 const { getVehicleModel } = require("./vehicle.model");
@@ -17,6 +18,7 @@ const { getCameraVideoDownloadTaskModel } = require("./cameraVideoDownloadTask.m
 
 module.exports = {
   getTenantModel,
+  getVssTokenModel,
   getUserModel,
   getDriverModel,
   getVehicleModel,

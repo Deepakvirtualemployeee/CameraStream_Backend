@@ -25,21 +25,6 @@ const tenantSchema = new mongoose.Schema(
       default: true,
       index: true,
     },
-    vssToken: {
-      token: {
-        type: String,
-        trim: true,
-        default: null,
-      },
-      expiryTime: {
-        type: Date,
-        default: null,
-      },
-      updatedAt: {
-        type: Date,
-        default: null,
-      },
-    },
   },
   {
     timestamps: true,

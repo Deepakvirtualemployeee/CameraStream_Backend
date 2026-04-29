@@ -1,20 +1,7 @@
-const { getConfiguration } = require("../config/configuration");
 const { getConnection } = require("../config/db");
-const { getTenantModel } = require("../models");
+const { getVssTokenModel } = require("../models");
 
-const getTokenTenantId = () => {
-  const tenantId = getConfiguration().vss.tokenTenantId;
-
-  if (!tenantId) {
-    throw new Error(
-      "VSS_TOKEN_TENANT_ID is required to store the VSS token in the tenants collection."
-    );
-  }
-
-  return tenantId;
-};
-
-const getTenantTokenModel = () => getTenantModel(getConnection("registry"));
+const getVssTokenStoreModel = () => getVssTokenModel(getConnection("registry"));
 
 const maskToken = (token) => {
   const value = String(token || "");
@@ -27,21 +14,19 @@ const maskToken = (token) => {
 };
 
 const readToken = async () => {
-  const Tenant = getTenantTokenModel();
-  const tenant = await Tenant.findOne({
-    tenantId: getTokenTenantId(),
-    isActive: true,
-  })
-    .select("vssToken")
+  const VssToken = getVssTokenStoreModel();
+  const tokenDocument = await VssToken.findOne({})
+    .select("token expiryTime")
+    .sort({ updatedAt: -1 })
     .lean();
 
-  if (!tenant?.vssToken?.token || !tenant.vssToken.expiryTime) {
+  if (!tokenDocument?.token || !tokenDocument.expiryTime) {
     return null;
   }
 
   return {
-    token: tenant.vssToken.token,
-    expiryTime: new Date(tenant.vssToken.expiryTime).toISOString(),
+    token: tokenDocument.token,
+    expiryTime: new Date(tokenDocument.expiryTime).toISOString(),
   };
 };
 
@@ -51,46 +36,48 @@ const writeToken = async (tokenState) => {
     return;
   }
 
-  const Tenant = getTenantTokenModel();
-  const tenantId = getTokenTenantId();
-  const result = await Tenant.updateOne(
+  const VssToken = getVssTokenStoreModel();
+  const existingToken = await VssToken.findOne({}).select("_id").sort({ updatedAt: -1 });
+  let activeTokenId;
+
+  if (existingToken) {
+    const updatedToken = await VssToken.findByIdAndUpdate(
+      existingToken._id,
+      {
+        $set: {
+          token: String(tokenState.token),
+          expiryTime: new Date(tokenState.expiryTime),
+          lastRefreshedAt: new Date(),
+        },
+      },
+      {
+        new: true,
+      }
+    );
+    activeTokenId = updatedToken._id;
+  } else {
+    const createdToken = await VssToken.create({
+      token: String(tokenState.token),
+      expiryTime: new Date(tokenState.expiryTime),
+      lastRefreshedAt: new Date(),
+    });
+    activeTokenId = createdToken._id;
+  }
+
+  await VssToken.deleteMany(
     {
-      tenantId,
-      isActive: true,
-    },
-    {
-      $set: {
-        "vssToken.token": String(tokenState.token),
-        "vssToken.expiryTime": new Date(tokenState.expiryTime),
-        "vssToken.updatedAt": new Date(),
+      _id: {
+        $ne: activeTokenId,
       },
     }
   );
 
-  if (result.matchedCount === 0) {
-    throw new Error("Configured VSS token tenant was not found or is inactive.");
-  }
-
-  console.log("VSS token stored in tenant document:", {
-    tenantId,
-    token: maskToken(tokenState.token),
-    expiryTime: tokenState.expiryTime,
-  });
+ 
 };
 
 const clearToken = async () => {
-  const Tenant = getTenantTokenModel();
-  await Tenant.updateOne(
-    {
-      tenantId: getTokenTenantId(),
-      isActive: true,
-    },
-    {
-      $unset: {
-        vssToken: "",
-      },
-    }
-  );
+  const VssToken = getVssTokenStoreModel();
+  await VssToken.deleteMany({});
 };
 
 module.exports = {
